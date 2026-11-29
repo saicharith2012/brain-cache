@@ -7,9 +7,13 @@
       }
     ],
     "ignoreDeprecations": "5.0",
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["app/*"]
+      "@/*": ["./app/*"],
+      "actions/*": ["./actions/*"],
+      "components/*": ["./components/*"],
+      "config": ["./config"],
+      "hooks/*": ["./hooks/*"],
+      "lib/*": ["./lib/*"]
     }
   },
   "include": [

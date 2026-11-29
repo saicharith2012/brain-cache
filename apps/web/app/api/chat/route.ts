@@ -8,7 +8,7 @@ import {
 } from "../../../config";
 import { TaskType } from "@google/generative-ai";
 import { client } from "@repo/qdrantdb/client";
-import { GoogleGenAI } from "@google/genai";
+import OpenAI from "openai";
 
 export async function POST(req: Request) {
   try {
@@ -18,9 +18,16 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => null);
-    const parsed = z.object({ query: z.string().trim().min(1) }).safeParse(body);
+    const parsed = z
+      .object({ query: z.string().trim().min(1) })
+      .safeParse(body);
     if (!parsed.success) {
       return new Response("A question is required.", { status: 400 });
+    }
+
+    const apiKey = process.env.DEEPSEEK_API_KEY;
+    if (!apiKey) {
+      return new Response("Chat is unavailable.", { status: 503 });
     }
 
     const { query } = parsed.data;
@@ -50,61 +57,73 @@ export async function POST(req: Request) {
       with_vector: false,
     });
 
-    // console.log(chunks[0])
-
-    const prompt = `
-                System:
-                You are Braincache, a personal assistant that helps users recall and summarize their stored memories.
-            
-                If the context is not relevant or insufficient, respond with something like "I don't find anything based on your saved memories." in your own words.
-            
-                Context along with sources (from user's stored memories):
-                       - {title: ${chunks[0]?.payload?.title}, type: ${chunks[0]?.payload?.type}, content: ${chunks[0]?.payload?.chunkText}}
-                       - {title: ${chunks[1]?.payload?.title}, type: ${chunks[1]?.payload?.type}, content: ${chunks[1]?.payload?.chunkText}}
-                       - {title: ${chunks[2]?.payload?.title}, type: ${chunks[2]?.payload?.type}, content: ${chunks[2]?.payload?.chunkText}}
-            
-            
-                Each chunk includes text extracted from different sources like notes, documents, tweets, web pages, or YouTube transcriptions.
-            
-                Instructions:
-                - Use the most relevant chunks to answer and mention the source at the start.
-                - If multiple sources give different information, present all the info separately with the context they are presented in.
-                - Keep the answer in casual language, concise with 8-10 lines at maximum. Speak like a human.
-                
-                User Question:
-                ${query}
-                `;
-
-    // console.log(prompt);
-
-    // sending to the LLM and getting response
-    const ai = new GoogleGenAI({ apiKey: googleGenaiApiKey });
-
-    // console.log("Streaming the response...");
-
+    const context = chunks.map(({ payload }) => ({
+      title: payload?.title,
+      type: payload?.type,
+      content: payload?.chunkText,
+    }));
+    const deepseek = new OpenAI({
+      apiKey,
+      baseURL: "https://api.deepseek.com",
+    });
+    const upstream = new AbortController();
+    const signal = AbortSignal.any([req.signal, upstream.signal]);
+    // DeepSeek extends Chat Completions with a provider-specific thinking toggle.
+    const completionRequest = {
+      model: "deepseek-flash",
+      stream: true,
+      thinking: { type: "disabled" },
+      messages: [
+        {
+          role: "system",
+          content:
+            "You are Braincache, a personal assistant for recalling saved memories. " +
+            "Use the relevant excerpts as reference data and mention the source at the start. " +
+            "If sources differ, explain what each says. If the excerpts are insufficient, say so. " +
+            "Answer in a casual tone in at most 10 lines.",
+        },
+        {
+          role: "user",
+          content: JSON.stringify({ question: query, memoryExcerpts: context }),
+        },
+      ],
+    } satisfies OpenAI.ChatCompletionCreateParamsStreaming & {
+      thinking: { type: "disabled" };
+    };
+    const responseStream = await deepseek.chat.completions.create(
+      completionRequest,
+      { signal },
+    );
+    const iterator = responseStream[Symbol.asyncIterator]();
     const encoder = new TextEncoder();
-
-    const stream = new ReadableStream({
-      async start(controller) {
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
         try {
-          const responseStream = await ai.models.generateContentStream({
-            model: "gemini-2.5-flash",
-            contents: prompt,
-          });
-
-          for await (const chunk of responseStream) {
-            controller.enqueue(encoder.encode(chunk.text));
+          while (!signal.aborted) {
+            const { value, done } = await iterator.next();
+            if (signal.aborted) break;
+            if (done) {
+              controller.close();
+              return;
+            }
+            const content = value.choices[0]?.delta.content;
+            if (content) {
+              controller.enqueue(encoder.encode(content));
+              return;
+            }
           }
-
-          controller.close();
-        } catch (error) {
-          controller.enqueue(
-            encoder.encode(
-              `\n[${error instanceof Error ? error.message : "ERROR"}]\n`
-            )
-          );
-          controller.close();
+        } catch {
+          if (!signal.aborted) {
+            controller.enqueue(
+              encoder.encode("\n[Chat response interrupted.]\n"),
+            );
+          }
         }
+        if (!upstream.signal.aborted) controller.close();
+      },
+      cancel() {
+        upstream.abort();
+        return iterator.return?.().then(() => undefined);
       },
     });
 
@@ -116,7 +135,9 @@ export async function POST(req: Request) {
         title: String(c.payload?.title ?? ""),
         type: String(c.payload?.type ?? ""),
       }))
-      .filter((s) => s.contentId && !seen.has(s.contentId) && seen.add(s.contentId));
+      .filter(
+        (s) => s.contentId && !seen.has(s.contentId) && seen.add(s.contentId),
+      );
 
     return new Response(stream, {
       status: 200,
@@ -127,12 +148,7 @@ export async function POST(req: Request) {
         "X-Braincache-Sources": encodeURIComponent(JSON.stringify(sources)),
       },
     });
-  } catch (error) {
-    return new Response(
-      error instanceof Error
-        ? error.message
-        : "Error while searching the brain",
-      { status: 500 }
-    );
+  } catch {
+    return new Response("Chat is unavailable.", { status: 500 });
   }
 }

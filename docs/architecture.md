@@ -18,8 +18,10 @@ Deletion removes the PDF from S3 when applicable, deletes Qdrant points by conte
 
 ## Recall
 
-[The chat route](../apps/web/app/api/chat/route.ts) requires a server session and a valid question, embeds the question with `RETRIEVAL_QUERY`, retrieves up to three Qdrant chunks scoped by the session user ID, and streams a plain-text answer from Gemini 2.5 Flash. The response includes deduplicated retrieved-memory metadata in the URI-encoded `X-Braincache-Sources` header. The [roadmap](roadmap.md) tracks live ownership verification.
+[The chat route](../apps/web/app/api/chat/route.ts) requires a server session and a valid question, embeds the question with Gemini using `RETRIEVAL_QUERY`, retrieves up to three Qdrant chunks scoped by the session user ID, and sends the question and retrieved memory excerpts to DeepSeek Flash through the OpenAI SDK, and streams the answer as plain text. The response includes deduplicated retrieved-memory metadata in the URI-encoded `X-Braincache-Sources` header. The [roadmap](roadmap.md) tracks live ownership verification.
 
 ## Deployment
 
 [GitHub Actions](../.github/workflows) build Docker images on path-filtered pushes to `master`, publish them to Docker Hub, and deploy over SSH. The [deploy scripts](../scripts/deploy) load secrets from AWS Systems Manager Parameter Store. Changes to the shared common, database, and Qdrant packages trigger both workflows. The repository has no pull request workflow for lint, type checks, or tests. Local Docker Compose supplies Redis, Postgres, and Qdrant.
+
+For local chat, set `DEEPSEEK_API_KEY` in `apps/web/.env`. Before deploying the web app, provision the key as a SecureString at `/brain-cache/prod/web/DEEPSEEK_API_KEY` in AWS Systems Manager Parameter Store. Both apps still use the Google API key for embeddings.

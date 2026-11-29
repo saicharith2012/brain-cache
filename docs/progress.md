@@ -26,4 +26,4 @@ Status reflects commit `fb9a34c` and the local working tree inspected on 2026-11
 ## Verification
 
 - `pnpm --filter web lint` and `pnpm --filter @repo/ui lint` passed on 2026-11-30. The web, shared UI, and ingestion worker passed `pnpm --filter <package> exec tsc --noEmit --incremental false`.
-- Build and live checks were skipped. The build can fetch fonts or tooling, and live ingestion and recall require configured services and Gemini.
+- Build and live checks were skipped. The build can fetch fonts or tooling, and live ingestion and recall require configured services and Gemini, and chat also requires a DeepSeek key.

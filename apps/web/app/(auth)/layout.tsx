@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import Logo from "../../components/Logo";
 import ThemeToggle from "../../components/ThemeToggle";
 import NeuralHero from "../../components/landing/NeuralHero";
-import { authOptions } from "../api/auth/[...nextauth]/route";
+import { authOptions } from "lib/auth/options";
 import { redirect } from "next/navigation";
 
 export default async function AuthLayout({

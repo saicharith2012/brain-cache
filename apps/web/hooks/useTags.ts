@@ -3,10 +3,10 @@ import { getAllTags } from "actions/content";
 
 export const useTags = (userId: string) => {
     return useQuery({
-        queryKey: ["tags"],
+        queryKey: ["tags", userId],
         enabled: !!userId,
         queryFn: async () => {
-          const response = await getAllTags(userId!);
+          const response = await getAllTags();
     
           if (!response.success) {
             throw new Error(response.error);

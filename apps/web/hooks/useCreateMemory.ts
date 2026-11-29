@@ -9,12 +9,10 @@ export function useCreateVTKMemory() {
   return useMutation({
     mutationFn: async ({
       data,
-      userId,
     }: {
       data: VideoTweetLinkData;
-      userId: string;
     }) => {
-      const response = await addVideoTweetLinkMemory(data, userId);
+      const response = await addVideoTweetLinkMemory(data);
       if (!response.success) {
         throw new Error(response.error);
       }
@@ -36,12 +34,10 @@ export function useCreateNoteMemory() {
   return useMutation({
     mutationFn: async ({
       data,
-      userId,
     }: {
       data: NoteSchema;
-      userId: string;
     }) => {
-      const response = await addNoteMemory(data, userId);
+      const response = await addNoteMemory(data);
       if (!response.success) {
         throw new Error(response.error);
       }
@@ -63,14 +59,12 @@ export function useCreateDocumentMemory() {
   return useMutation({
     mutationFn: async ({
       data,
-      userId,
       key
     }: {
       data: DocMetadataSchema;
-      userId: string;
       key: string
     }) => {
-      const response = await addDocumentMemory(data, userId, key);
+      const response = await addDocumentMemory(data, key);
       if (!response.success) {
         throw new Error(response.error);
       }

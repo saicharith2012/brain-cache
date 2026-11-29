@@ -1,4 +1,5 @@
 "use server";
+import { requireUserId } from "lib/auth/session";
 import {
   docMetadataSchema,
   DocMetadataSchema,
@@ -20,13 +21,14 @@ import {
 } from "../types/global";
 import getTagColor from "../lib/utils/getTagColor";
 import { deleteDocumentFromS3 } from "./generatePresignedUrls";
+import { isOwnedUploadKey } from "lib/uploads";
 import { deleteEmbeddings } from "./ingestion";
 
 export async function addVideoTweetLinkMemory(
   data: VideoTweetLinkData,
-  userId: string,
 ): Promise<AddVideoTweetLinkMemoryResponse> {
   try {
+    const userId = await requireUserId();
     const parsedData = videoTweetLinkSchema.safeParse(data);
 
     if (!parsedData.success) {
@@ -73,9 +75,9 @@ export async function addVideoTweetLinkMemory(
 
 export async function addNoteMemory(
   data: NoteSchema,
-  userId: string,
 ): Promise<AddNoteMemoryResponse> {
   try {
+    const userId = await requireUserId();
     const parsedData = noteSchema.safeParse(data);
 
     if (!parsedData.success) {
@@ -130,10 +132,14 @@ export async function addNoteMemory(
 
 export async function addDocumentMemory(
   data: DocMetadataSchema,
-  userId: string,
   key: string,
 ): Promise<AddDocumentMemoryResponse> {
   try {
+    const userId = await requireUserId();
+    if (!isOwnedUploadKey(key, userId)) {
+      throw new Error("Invalid upload key.");
+    }
+
     const parsedData = docMetadataSchema.safeParse(data);
 
     if (!parsedData.success) {
@@ -226,9 +232,9 @@ async function tagCreation(tags: string[], userId: string) {
 }
 
 export async function getAllMemories(
-  userId: string,
 ): Promise<GetAllMemoriesResponse> {
   try {
+    const userId = await requireUserId();
     const memories = await prisma.content.findMany({
       where: {
         userId,
@@ -272,8 +278,9 @@ export async function getAllMemories(
   }
 }
 
-export async function getAllTags(userId: string): Promise<GetAllTagsResponse> {
+export async function getAllTags(): Promise<GetAllTagsResponse> {
   try {
+    const userId = await requireUserId();
     const tags = await prisma.tag.findMany({
       where: {
         userId,
@@ -303,9 +310,11 @@ export async function deleteMemory(
   memoryId: string,
 ): Promise<DeleteMemoryResponse> {
   try {
+    const userId = await requireUserId();
     const memory = await prisma.content.findUnique({
       where: {
         id: memoryId,
+        userId,
       },
       include: {
         document: {
@@ -321,7 +330,7 @@ export async function deleteMemory(
     }
 
     if (memory?.type === ContentType.document && memory.document?.filePath) {
-      const response1 = await deleteDocumentFromS3(memory?.document?.filePath);
+      const response1 = await deleteDocumentFromS3(memory.id);
 
       if (!response1.success) {
         throw new Error((response1 as ActionError).error);
@@ -337,6 +346,7 @@ export async function deleteMemory(
     await prisma.content.delete({
       where: {
         id: memoryId,
+        userId,
       },
     });
 

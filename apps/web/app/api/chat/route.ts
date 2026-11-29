@@ -1,3 +1,5 @@
+import { getUserId } from "lib/auth/session";
+import { z } from "zod";
 import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import {
   embeddingModel,
@@ -10,7 +12,18 @@ import { GoogleGenAI } from "@google/genai";
 
 export async function POST(req: Request) {
   try {
-    const { query, userId } = await req.json();
+    const userId = await getUserId();
+    if (!userId) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+
+    const body = await req.json().catch(() => null);
+    const parsed = z.object({ query: z.string().trim().min(1) }).safeParse(body);
+    if (!parsed.success) {
+      return new Response("A question is required.", { status: 400 });
+    }
+
+    const { query } = parsed.data;
     const embeddings = new GoogleGenerativeAIEmbeddings({
       model: embeddingModel,
       taskType: TaskType.RETRIEVAL_QUERY,

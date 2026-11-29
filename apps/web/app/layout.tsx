@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Hanken_Grotesk } from "next/font/google";
 import { getServerSession } from "next-auth";
 import "./globals.css";
-import { authOptions } from "./api/auth/[...nextauth]/route";
+import { authOptions } from "lib/auth/options";
 import { ClientSessionProvider } from "../providers/ClientSessionProvider";
 import { Toaster } from "components/ui/sonner";
 import QueryProvider from "../providers/QueryProvider";

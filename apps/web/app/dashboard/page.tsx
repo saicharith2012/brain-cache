@@ -1,12 +1,11 @@
 import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/api/auth/[...nextauth]/route";
+import { getUserId } from "lib/auth/session";
 import DashboardClient from "components/DashboardClient";
 
 export default async function Dashboard() {
-  const session = await getServerSession(authOptions);
+  const userId = await getUserId();
 
-  if (!session) {
+  if (!userId) {
     redirect("/signin");
   }
 

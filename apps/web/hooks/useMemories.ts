@@ -4,10 +4,10 @@ import { queryKeys } from "lib/queryKeys";
 
 export const useMemories = (userId: string) => {
   return useQuery({
-    queryKey: queryKeys.memories,
+    queryKey: [...queryKeys.memories, userId],
     enabled: !!userId,
     queryFn: async () => {
-      const response = await getAllMemories(userId!);
+      const response = await getAllMemories();
 
       if (!response.success) {
         throw new Error(response.error);

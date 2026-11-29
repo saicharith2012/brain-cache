@@ -43,7 +43,7 @@ export default function Chat() {
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
-        body: JSON.stringify({ query: q, userId }),
+        body: JSON.stringify({ query: q }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) throw new Error(await response.text());

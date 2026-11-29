@@ -1,4 +1,5 @@
 "use server";
+import { requireUserId } from "lib/auth/session";
 
 import {
   DeleteObjectCommand,
@@ -14,6 +15,7 @@ import {
   awsSecretAccessKey,
 } from "../config";
 import { FileSchema, fileSchema } from "@repo/common/config";
+import { uploadPrefix } from "lib/uploads";
 import { nanoid } from "nanoid";
 import prisma from "@repo/db/client";
 import {
@@ -35,9 +37,10 @@ export async function generateUploadPresignedUrl(
   input: FileSchema
 ): Promise<GenerateUploadPresignedUrlResponse> {
   try {
+    const userId = await requireUserId();
     const parsedData = fileSchema.parse(input);
 
-    const key = `uploads/${Date.now()}-${nanoid()}}`;
+    const key = `${uploadPrefix(userId)}${nanoid()}`;
 
     const command = new PutObjectCommand({
       Bucket: awsS3BucketName!,
@@ -63,9 +66,11 @@ export async function getDocumentPresignedUrl(
   docId: string
 ): Promise<GetDocumentPresignedUrlResponse | ActionError> {
   try {
+    const userId = await requireUserId();
     const doc = await prisma.content.findUnique({
       where: {
         id: docId,
+        userId,
       },
       include: {
         document: {
@@ -76,13 +81,13 @@ export async function getDocumentPresignedUrl(
       },
     });
 
-    if (!doc) {
+    if (!doc?.document?.filePath) {
       throw new Error("Document not found");
     }
 
     const command = new GetObjectCommand({
       Bucket: awsS3BucketName,
-      Key: doc.document?.filePath,
+      Key: doc.document.filePath,
     });
 
     const url = await getSignedUrl(s3Client, command, { expiresIn: 500 });
@@ -100,9 +105,19 @@ export async function getDocumentPresignedUrl(
 }
 
 export async function deleteDocumentFromS3(
-  key: string
+  contentId: string
 ): Promise<ActionSuccess | ActionError> {
   try {
+    const userId = await requireUserId();
+    const memory = await prisma.content.findUnique({
+      where: { id: contentId, userId },
+      select: { document: { select: { filePath: true } } },
+    });
+    const key = memory?.document?.filePath;
+    if (!key) {
+      throw new Error("Document not found");
+    }
+
     const deleteCommand = new DeleteObjectCommand({
       Bucket: awsS3BucketName,
       Key: key,

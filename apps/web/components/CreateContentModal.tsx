@@ -61,8 +61,8 @@ export default function CreateContentModal() {
         if (!session.data?.user.id) {
           return;
         }
-        // console.log(data);
-        const userId = session.data?.user.id;
+
+        let contentId: string;
 
         if (
           data.type === "youtube" ||
@@ -71,34 +71,13 @@ export default function CreateContentModal() {
         ) {
           const addVTKResponse = await createVTKMemory({
             data,
-            userId,
           });
 
-          const { type, id, title, link, createdAt } = addVTKResponse.memory;
-
-          startIngestion({
-            userId,
-            contentId: id,
-            fileType: type,
-            title: title || "",
-            link: link || "",
-            createdAt,
-          });
-
-          console.log(addVTKResponse.message);
+          contentId = addVTKResponse.memory.id;
         } else if (data.type === "note") {
-          const addNoteResponse = await createNoteMemory({ data, userId });
+          const addNoteResponse = await createNoteMemory({ data });
 
-          const { id, type, createdAt } = addNoteResponse.memory;
-
-          startIngestion({
-            userId,
-            contentId: id,
-            fileType: type,
-            createdAt,
-          });
-
-          console.log(addNoteResponse.message);
+          contentId = addNoteResponse.memory.id;
         } else if (data.type === "document") {
           if (!data.file) {
             console.log("no file found");
@@ -134,26 +113,23 @@ export default function CreateContentModal() {
               fileType: data.file.type,
               title: data.title,
             },
-            userId,
             key,
           });
 
-          const {id, createdAt, title, type} = addDocumentResponse.memory
-
-          startIngestion({
-            userId,
-            contentId: id,
-            fileType: type,
-            filePath: key,
-            createdAt,
-            title: title || "",
-          });
-
-          console.log(addDocumentResponse.message);
+          contentId = addDocumentResponse.memory.id;
+        } else {
+          return;
         }
+
         reset();
         closeModal();
-        toast.success("Memory saved. Braincache is reading it now.");
+        try {
+          await startIngestion(contentId);
+          toast.success("Memory saved. Braincache is reading it now.");
+        } catch (error) {
+          console.error(error);
+          toast.error("Memory saved, but indexing could not start.");
+        }
       } catch (error) {
         console.error(
           error instanceof Error

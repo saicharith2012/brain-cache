@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Tweet } from "react-tweet";
 import ReactPlayer from "react-player";
 import mql from "@microlink/mql";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import { TAG_COLOR_PALETTE } from "../lib/constants/colors";
 import { getDocumentPresignedUrl } from "../actions/generatePresignedUrls";
 import { useDeleteMemory } from "hooks/useDeleteMemory";
 import TypeIcon, { TYPE_META } from "./TypeIcon";
+import TweetPreview from "./TweetPreview";
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const domainOf = (url: string) => {
@@ -99,7 +99,7 @@ export default function Card(props: CardProps) {
 
       {props.type === "tweet" && (
         <div className="[&>div]:m-0! [&>div]:border-0! [&>div]:rounded-none! [&>div]:bg-transparent! [&>div>article]:px-3.5! [&>div>article]:pt-0! [&>div>article]:pb-1!">
-          <Tweet id={props.link!.split("/").pop()!.split("?")[0]!} apiUrl="" />
+          <TweetPreview link={props.link} />
         </div>
       )}
 

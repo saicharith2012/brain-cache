@@ -31,7 +31,6 @@
     "dotenv": "^17.2.2",
     "pdf-parse": "^1.1.1",
     "react-tweet": "^3.2.2",
-    "uuid": "^13.0.0",
-    "youtube-transcript-plus": "^1.1.2"
+    "uuid": "^13.0.0"
   }
 }

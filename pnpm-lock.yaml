@@ -68,9 +68,6 @@ importers:
       uuid:
         specifier: ^13.0.0
         version: 13.0.0
-      youtube-transcript-plus:
-        specifier: ^1.1.2
-        version: 1.1.2
     devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*
@@ -4760,10 +4757,6 @@ packages:
   yocto-queue@0.1.0:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
-
-  youtube-transcript-plus@1.1.2:
-    resolution: {integrity: sha512-bLlqkA6gVVUorZpcc+THuECXyAwOpnHqW2lOav9g6gGovxAP3FCD8s9GBFVjmSl3cWWwwPPXtG/zY1nD+GvQ7A==}
-    engines: {node: '>=18.0.0'}
 
   youtube-video-element@1.8.1:
     resolution: {integrity: sha512-+5UuAGaj+5AnBf39huLVpy/4dLtR0rmJP1TxOHVZ81bac4ZHFpTtQ4Dz2FAn2GPnfXISezvUEaQoAdFW4hH9Xg==}
@@ -9457,8 +9450,6 @@ snapshots:
       yargs-parser: 21.1.1
 
   yocto-queue@0.1.0: {}
-
-  youtube-transcript-plus@1.1.2: {}
 
   youtube-video-element@1.8.1: {}
 

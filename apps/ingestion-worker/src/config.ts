@@ -10,6 +10,7 @@ export const googleGenaiApiKey = process.env.GOOGLE_API_KEY
 export const qdrantUrl = process.env.QDRANT_URL
 export const qdrantCollectionName = process.env.QDRANT_COLLECTION_NAME
 export const embeddingModel = process.env.EMBEDDING_MODEL
+export const supadataApiKey = process.env.SUPADATA_API_KEY
 export const redisUsername = process.env.REDIS_USERNAME
 export const redisPassword = process.env.REDIS_PASSWORD
 export const redisHostname = process.env.REDIS_HOSTNAME

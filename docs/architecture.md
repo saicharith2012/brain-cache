@@ -25,3 +25,5 @@ Deletion removes the PDF from S3 when applicable, deletes Qdrant points by conte
 [GitHub Actions](../.github/workflows) build Docker images on path-filtered pushes to `master`, publish them to Docker Hub, and deploy over SSH. The [deploy scripts](../scripts/deploy) load secrets from AWS Systems Manager Parameter Store. Changes to the shared common, database, and Qdrant packages trigger both workflows. The repository has no pull request workflow for lint, type checks, or tests. Local Docker Compose supplies Redis, Postgres, and Qdrant.
 
 For local chat, set `DEEPSEEK_API_KEY` in `apps/web/.env`. Before deploying the web app, provision the key as a SecureString at `/brain-cache/prod/web/DEEPSEEK_API_KEY` in AWS Systems Manager Parameter Store. Both apps still use the Google API key for embeddings.
+
+YouTube ingestion fetches existing captions through Supadata. Set `SUPADATA_API_KEY` in `apps/ingestion-worker/.env` for local development and as a SecureString at `/brain-cache/prod/worker/SUPADATA_API_KEY` for production.

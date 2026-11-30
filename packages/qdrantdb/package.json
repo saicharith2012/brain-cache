@@ -7,6 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc -b",
     "start": "node ./dist/index.js",
+    "payload:schema": "pnpm run build && node ./dist/scripts/payload-schema.js",
+    "payload:keys": "tsc -p tsconfig.json && node ./dist/scripts/payload-keys.js",
     "dev": "pnpm run build && pnpm run start"
   },
   "keywords": [],
@@ -21,6 +23,7 @@
     "dotenv": "^17.2.3"
   },
   "exports": {
-    "./client": "./src/index.ts"
+    "./client": "./src/index.ts",
+    "./collection": "./src/lib/qdb.ts"
   }
 }

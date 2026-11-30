@@ -11,6 +11,8 @@ import { client } from "@repo/qdrantdb/client";
 import OpenAI from "openai";
 
 export async function POST(req: Request) {
+  let stage = "session";
+
   try {
     const userId = await getUserId();
     if (!userId) {
@@ -27,10 +29,12 @@ export async function POST(req: Request) {
 
     const apiKey = process.env.DEEPSEEK_API_KEY;
     if (!apiKey) {
+      console.error("[chat] DEEPSEEK_API_KEY is missing");
       return new Response("Chat is unavailable.", { status: 503 });
     }
 
     const { query } = parsed.data;
+    stage = "gemini-embedding";
     const embeddings = new GoogleGenerativeAIEmbeddings({
       model: embeddingModel,
       taskType: TaskType.RETRIEVAL_QUERY,
@@ -39,9 +43,9 @@ export async function POST(req: Request) {
 
     const vector = await embeddings.embedQuery(query);
 
-    // vector search qdrant with filtering based on userId and type maybe
-    const chunks = await client.search(qdrantCollectionName!, {
-      vector,
+    stage = "qdrant-search";
+    const { points: chunks } = await client.query(qdrantCollectionName!, {
+      query: vector,
       limit: 3,
       filter: {
         must: [
@@ -62,6 +66,7 @@ export async function POST(req: Request) {
       type: payload?.type,
       content: payload?.chunkText,
     }));
+    stage = "deepseek-completion";
     const deepseek = new OpenAI({
       apiKey,
       baseURL: "https://api.deepseek.com",
@@ -148,7 +153,22 @@ export async function POST(req: Request) {
         "X-Braincache-Sources": encodeURIComponent(JSON.stringify(sources)),
       },
     });
-  } catch {
+  } catch (error) {
+    if (!req.signal.aborted) {
+      const status =
+        error instanceof Error &&
+        "status" in error &&
+        typeof error.status === "number"
+          ? error.status
+          : error instanceof Error &&
+              error.name === "QdrantClientUnexpectedResponseError"
+            ? Number(
+                /^Unexpected Response: (\d{3})\b/.exec(error.message)?.[1],
+              ) || undefined
+            : undefined;
+
+      console.error("[chat] Request failed", { stage, status });
+    }
     return new Response("Chat is unavailable.", { status: 500 });
   }
 }

@@ -52,7 +52,40 @@ const ingestionWorker = new Worker(
     });
 
     const vectors = await embeddings.embedDocuments(textsForEmbeddings);
-    // console.log(vectors[0]);
+    if (vectors.length !== textsForEmbeddings.length) {
+      throw new Error("Embedding response count did not match the chunk count");
+    }
+
+    const points = textsForEmbeddings.flatMap((text, index) => {
+      const vector = vectors[index];
+      if (!vector?.length) return [];
+
+      return [
+        {
+          id: uuid(),
+          vector,
+          payload: {
+            type: job.data.fileType,
+            userId: job.data.userId,
+            chunkText: text,
+            contentId: job.data.contentId,
+            title: job.data.title || "",
+          },
+        },
+      ];
+    });
+
+    if (points.length === 0) {
+      throw new Error("Gemini returned no usable embeddings for this memory");
+    }
+
+    const skippedChunks = textsForEmbeddings.length - points.length;
+    if (skippedChunks > 0) {
+      console.warn("[ingestion] Skipping chunks with empty embeddings", {
+        jobId: job.id,
+        skippedChunks,
+      });
+    }
 
     // storing in qdrant vector store
     if (!(await client.collectionExists(qdrantCollectionName!)).exists) {
@@ -63,24 +96,25 @@ const ingestionWorker = new Worker(
 
     console.log("Inserting into qdrant db...");
 
-    const points = textsForEmbeddings.map((text, index) => ({
-      id: uuid(), // qdrant has a restriction on IDs
-      vector: vectors[index]!,
-      payload: {
-        type: job.data.fileType,
-        userId: job.data.userId,
-        chunkText: text,
-        contentId: job.data.contentId,
-        title: job.data.title || "",
-      },
-    }));
-
-    // console.log(points[0]);
-
-    await client.upsert(qdrantCollectionName!, {
-      wait: true,
-      points,
-    });
+    try {
+      await client.upsert(qdrantCollectionName!, {
+        wait: true,
+        points,
+      });
+    } catch (error) {
+      console.error("[ingestion] Qdrant upsert failed", {
+        status:
+          error instanceof Error &&
+          "status" in error &&
+          typeof error.status === "number"
+            ? error.status
+            : undefined,
+        pointCount: points.length,
+        vectorCount: vectors.length,
+        vectorSizes: [...new Set(vectors.map((vector) => vector.length))],
+      });
+      throw error;
+    }
 
     console.log("Successfully stored the vectors inside qdb");
 
@@ -92,7 +126,7 @@ const ingestionWorker = new Worker(
       data: {
         status: "ready",
         model: embeddingModel,
-        chunksCount: textsForEmbeddings.length,
+        chunksCount: points.length,
       },
     });
 

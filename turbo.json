@@ -13,6 +13,8 @@
         "AWS_ACCESS_KEY_ID",
         "AWS_SECRET_ACCESS_KEY",
         "QDRANT_COLLECTION_NAME",
+        "QDRANT_URL",
+        "QDRANT_APIKEY",
         "GOOGLE_API_KEY",
         "DEEPSEEK_API_KEY",
         "EMBEDDING_MODEL",
@@ -20,6 +22,7 @@
         "REDIS_PASSWORD",
         "REDIS_HOSTNAME",
         "REDIS_PORT",
+        "REDIS_TLS",
         "DATABASE_URL",
         "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"
       ],
@@ -44,6 +47,8 @@
         "AWS_ACCESS_KEY_ID",
         "AWS_SECRET_ACCESS_KEY",
         "QDRANT_COLLECTION_NAME",
+        "QDRANT_URL",
+        "QDRANT_APIKEY",
         "GOOGLE_API_KEY",
         "DEEPSEEK_API_KEY",
         "EMBEDDING_MODEL",
@@ -51,6 +56,7 @@
         "REDIS_PASSWORD",
         "REDIS_HOSTNAME",
         "REDIS_PORT",
+        "REDIS_TLS",
         "DATABASE_URL",
         "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"
       ]

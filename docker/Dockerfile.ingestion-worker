@@ -1,15 +1,13 @@
 # base
-FROM node:alpine3.23 AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN apk add --no-cache libc6-compat openssl ca-certificates libressl && npm install -g pnpm &&  pnpm install turbo --global
+FROM node:24-alpine3.23 AS base
+RUN apk add --no-cache libc6-compat openssl ca-certificates libressl && npm install -g pnpm@10.29.2 turbo@2.7.2
 RUN update-ca-certificates
 
 # prune monorepo
 FROM base AS pruner
 WORKDIR /app
 COPY . .
-RUN pnpm dlx turbo prune ingestion-worker --docker
+RUN turbo prune ingestion-worker --docker
 
 # install dependencies and copy source code
 FROM base AS installer
@@ -27,11 +25,11 @@ COPY --from=pruner /app/out/full .
 COPY turbo.json turbo.json
 ARG DATABASE_URL
 ENV DATABASE_URL=${DATABASE_URL}
-RUN pnpm --filter=@brain-cache/db prisma generate
+RUN pnpm --filter=@repo/db exec prisma generate
 RUN pnpm turbo build --filter=ingestion-worker...
 
 # runtime
-FROM node:alpine3.23 AS runner
+FROM node:24-alpine3.23 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

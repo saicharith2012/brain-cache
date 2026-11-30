@@ -2,17 +2,19 @@ import { Queue } from "bullmq";
 import { IngestionJobPayload } from "@repo/common/config";
 import {
   redisHostname,
-  //  redisPassword,
+  redisPassword,
   redisPort,
-  //  redisUsername
+  redisTls,
+  redisUsername,
 } from "config";
 
 const ingestionQueue = new Queue("ingestion-queue", {
   connection: {
-    // username: redisUsername,
-    // password: redisPassword,
+    username: redisUsername || undefined,
+    password: redisPassword || undefined,
     host: redisHostname,
     port: redisPort,
+    tls: redisTls ? {} : undefined,
   },
 });
 

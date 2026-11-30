@@ -13,41 +13,42 @@ echo "Starting deployment for $CONTAINER_NAME..."
 echo "Pulling latest image..."
 docker pull "$IMAGE_URI"
 
-# stop and remove existing container
-if docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}\$"; then
-  echo "Stopping existing container..."
-  docker stop "$CONTAINER_NAME" || true
-  echo "Removing existing container..."
-  docker rm "$CONTAINER_NAME" || true
-fi
-
-# fetch secrets from ssm
 echo "Fetching secrets from SSM..."
+umask 077
+env_file=$(mktemp)
+trap 'rm -f "$env_file"' EXIT
 
-PARAMS=$(aws ssm get-parameters-by-path \
+aws ssm get-parameters-by-path \
   --region "$AWS_REGION" \
   --path "$SSM_PATH" \
   --with-decryption \
-  --query "Parameters[*].[Name,Value]" \
-  --output text)
+  --output json \
+  | jq -er '
+      [.Parameters[] | {key: (.Name | split("/") | last), value: .Value}]
+      | if length == 0 then error("No SSM parameters found")
+        elif (map(.key) | unique | length) != length then error("Duplicate environment variable names")
+        else .[]
+        end
+      | if (.key | test("^[A-Za-z_][A-Za-z0-9_]*$"))
+           and (.value | contains("\n") or contains("\r") or contains("\u0000") | not)
+        then "\(.key)=\(.value)"
+        else error("Invalid name or multiline value in SSM parameters")
+        end
+    ' > "$env_file"
 
-ENV_ARGS=""
-
-# format secrets into key value pairs
-while read -r NAME VALUE; do
-  KEY=$(basename "$NAME")
-  ENV_ARGS="$ENV_ARGS -e $KEY=\"$VALUE\""
-done <<< "$PARAMS"
+echo "Replacing container if it exists..."
+if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+  docker stop "$CONTAINER_NAME"
+  docker rm "$CONTAINER_NAME"
+fi
 
 # run container
 echo "Starting new container..."
 
-eval docker run -d \
+docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  $ENV_ARGS \
+  --env-file "$env_file" \
   "$IMAGE_URI"
 
-echo "Deployment completed successfully."
-
-docker image prune -af
+echo "Container started."

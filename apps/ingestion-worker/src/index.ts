@@ -6,6 +6,7 @@ import {
   redisHostname,
   redisPassword,
   redisPort,
+  redisTls,
   redisUsername,
 } from "./config.js";
 import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
@@ -99,10 +100,11 @@ const ingestionWorker = new Worker(
   },
   {
     connection: {
-      username: redisUsername,
-      password: redisPassword,
+      username: redisUsername || undefined,
+      password: redisPassword || undefined,
       host: redisHostname,
       port: redisPort,
+      tls: redisTls ? {} : undefined,
     },
   },
 );

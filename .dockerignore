@@ -1,6 +1,9 @@
-.turbo
-node_modules
-.env
-.next
-dist
+**/.turbo
+**/node_modules
+**/.env
+**/.env.*
+**/*.pem
+.aws
+**/.next
+**/dist
 .git

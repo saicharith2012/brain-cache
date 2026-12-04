@@ -52,6 +52,14 @@ export type GetAllMemoriesResponse =
     })
   | ActionError;
 
+export type GetMemoriesPageResponse =
+  | (ActionSuccess & {
+      memories: ContentWithTags[];
+      nextCursor: string | null;
+      total: number;
+    })
+  | ActionError;
+
 export type AddDocumentMemoryResponse =
   | (ActionSuccess & {
       memory: {

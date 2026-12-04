@@ -11,6 +11,7 @@ import { Button } from "@repo/ui/button";
 import GoogleIcon from "@repo/ui/icons/GoogleIcon";
 import EyeIcon from "@repo/ui/icons/EyeIcon";
 import EyeSlashIcon from "@repo/ui/icons/EyeSlashIcon";
+import { ChevronRightIcon } from "lucide-react";
 import { DEMO_ACCOUNT } from "lib/constants/demoAccount";
 
 export default function SigninForm() {
@@ -66,32 +67,33 @@ export default function SigninForm() {
         Sign in
       </h1>
       <p className="mt-1.5 mb-7 text-dim">Pick up where you left off.</p>
-      <section
-        aria-labelledby="demo-account-heading"
-        className="mb-6 rounded-[16px] border border-fold bg-matter p-4"
-      >
-        <h2 id="demo-account-heading" className="text-[14px] font-semibold text-ink">
-          Exploring this project?
-        </h2>
-        <p className="mt-1 text-[14px] text-dim">
-          Use the shared test account. No sign-up needed.
-        </p>
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
-          <dt className="text-dim">Username</dt>
-          <dd className="font-mono text-ink select-all">{DEMO_ACCOUNT.username}</dd>
-          <dt className="text-dim">Password</dt>
-          <dd className="font-mono text-ink select-all">{DEMO_ACCOUNT.password}</dd>
-        </dl>
-        <Button
-          onClick={() => signInWith(DEMO_ACCOUNT)}
-          text={isPending ? "Signing in" : "Sign in with test account"}
-          variant="secondary"
-          size="md"
-          loading={isPending}
-          fullWidth
-          className="mt-4 font-semibold"
-        />
-      </section>
+      <details className="group mb-6">
+        <summary className="inline-flex items-center gap-1.5 text-[14px] text-dim hover:text-ink cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+          <ChevronRightIcon
+            aria-hidden
+            className="size-4 transition-transform duration-150 group-open:rotate-90"
+            strokeWidth={1.9}
+          />
+          Exploring this project? Use the test account
+        </summary>
+        <div className="mt-3 rounded-[16px] border border-fold bg-matter p-4">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
+            <dt className="text-dim">Username</dt>
+            <dd className="font-mono text-ink select-all">{DEMO_ACCOUNT.username}</dd>
+            <dt className="text-dim">Password</dt>
+            <dd className="font-mono text-ink select-all">{DEMO_ACCOUNT.password}</dd>
+          </dl>
+          <Button
+            onClick={() => signInWith(DEMO_ACCOUNT)}
+            text={isPending ? "Signing in" : "Sign in with test account"}
+            variant="secondary"
+            size="md"
+            loading={isPending}
+            fullWidth
+            className="mt-4 font-semibold"
+          />
+        </div>
+      </details>
       <div>
         <Button
           onClick={() => {

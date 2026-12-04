@@ -10,6 +10,7 @@ import {
 } from "@repo/common/config";
 import { ContentType } from "@repo/common/config";
 import prisma from "@repo/db/client";
+import { z } from "zod";
 import {
   ActionError,
   AddDocumentMemoryResponse,
@@ -18,6 +19,7 @@ import {
   DeleteMemoryResponse,
   GetAllMemoriesResponse,
   GetAllTagsResponse,
+  GetMemoriesPageResponse,
 } from "../types/global";
 import getTagColor from "../lib/utils/getTagColor";
 import { deleteDocumentFromS3 } from "./generatePresignedUrls";
@@ -269,6 +271,76 @@ export async function getAllMemories(
       success: true,
       message: "all memories successfully fetched.",
       memories,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: `${error instanceof Error ? error.message : "Error while fetching memories."}`,
+    };
+  }
+}
+
+const memoriesPageSchema = z.object({
+  cursor: z.string().uuid().nullish(),
+  limit: z.number().int().min(1).max(50).default(12),
+  type: z.nativeEnum(ContentType).nullish(),
+  tag: z.string().min(1).nullish(),
+});
+
+export async function getMemoriesPage(
+  params: z.input<typeof memoriesPageSchema>,
+): Promise<GetMemoriesPageResponse> {
+  try {
+    const userId = await requireUserId();
+    const parsed = memoriesPageSchema.safeParse(params);
+
+    if (!parsed.success) {
+      throw new Error(parsed.error.issues[0]?.message);
+    }
+
+    const { cursor, limit, type, tag } = parsed.data;
+    const where = {
+      userId,
+      ...(type && { type }),
+      ...(tag && { contentTags: { some: { tag: { title: tag, userId } } } }),
+    };
+
+    const [rows, total] = await Promise.all([
+      prisma.content.findMany({
+        where,
+        include: {
+          contentTags: {
+            select: {
+              tag: {
+                select: {
+                  title: true,
+                  color: true,
+                },
+              },
+            },
+          },
+          note: {
+            select: {
+              contentData: true,
+            },
+          },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit + 1,
+        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+      }),
+      prisma.content.count({ where }),
+    ]);
+
+    const hasMore = rows.length > limit;
+    const memories = hasMore ? rows.slice(0, limit) : rows;
+
+    return {
+      success: true,
+      message: "memories page successfully fetched.",
+      memories,
+      nextCursor: hasMore ? (memories[memories.length - 1]?.id ?? null) : null,
+      total,
     };
   } catch (error) {
     return {

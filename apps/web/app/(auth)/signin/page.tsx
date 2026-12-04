@@ -11,6 +11,7 @@ import { Button } from "@repo/ui/button";
 import GoogleIcon from "@repo/ui/icons/GoogleIcon";
 import EyeIcon from "@repo/ui/icons/EyeIcon";
 import EyeSlashIcon from "@repo/ui/icons/EyeSlashIcon";
+import { DEMO_ACCOUNT } from "lib/constants/demoAccount";
 
 export default function SigninForm() {
   const router = useRouter();
@@ -34,11 +35,8 @@ export default function SigninForm() {
     setFocus("username");
   }, [setFocus]);
 
-  const onSubmit = (data: SignInSchema) => {
-    const { username, password } = data;
-
-    // console.log(username, password);
-
+  const signInWith = ({ username, password }: SignInSchema) => {
+    setServerError(undefined);
     startTransition(async () => {
       try {
         const signinResult = await signIn("credentials", {
@@ -68,6 +66,32 @@ export default function SigninForm() {
         Sign in
       </h1>
       <p className="mt-1.5 mb-7 text-dim">Pick up where you left off.</p>
+      <section
+        aria-labelledby="demo-account-heading"
+        className="mb-6 rounded-[16px] border border-fold bg-matter p-4"
+      >
+        <h2 id="demo-account-heading" className="text-[14px] font-semibold text-ink">
+          Exploring this project?
+        </h2>
+        <p className="mt-1 text-[14px] text-dim">
+          Use the shared test account. No sign-up needed.
+        </p>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">
+          <dt className="text-dim">Username</dt>
+          <dd className="font-mono text-ink select-all">{DEMO_ACCOUNT.username}</dd>
+          <dt className="text-dim">Password</dt>
+          <dd className="font-mono text-ink select-all">{DEMO_ACCOUNT.password}</dd>
+        </dl>
+        <Button
+          onClick={() => signInWith(DEMO_ACCOUNT)}
+          text={isPending ? "Signing in" : "Sign in with test account"}
+          variant="secondary"
+          size="md"
+          loading={isPending}
+          fullWidth
+          className="mt-4 font-semibold"
+        />
+      </section>
       <div>
         <Button
           onClick={() => {
@@ -89,7 +113,7 @@ export default function SigninForm() {
           <span className="h-px flex-1 bg-fold" />
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit(signInWith)} className="flex flex-col gap-4">
           <InputTextComponent
             label="Username"
             type="text"

@@ -9,5 +9,5 @@ export default async function Dashboard() {
     redirect("/signin");
   }
 
-  return <DashboardClient />;
+  return <DashboardClient key={userId} userId={userId} />;
 }

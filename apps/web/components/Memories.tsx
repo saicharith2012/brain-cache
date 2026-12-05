@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useMemo } from "react";
-import { useSession } from "next-auth/react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { LayoutGridIcon, WaypointsIcon } from "lucide-react";
 import { useAppStore, type MemoryLayout } from "../lib/store/store";
 import { navItems } from "lib/constants/navBarItems";
@@ -104,7 +103,12 @@ function GhostBrain() {
   );
 }
 
-export default function Memories() {
+type MemoriesProps = {
+  userId: string;
+  onInitialViewReady: (ready: true) => void;
+};
+
+export default function Memories({ userId, onInitialViewReady }: MemoriesProps) {
   const {
     openModal,
     memoryTypeSelectedView,
@@ -116,9 +120,7 @@ export default function Memories() {
     memoryLayout,
     setMemoryLayout,
   } = useAppStore();
-  const session = useSession();
-  const userId = session.data?.user.id as string | undefined;
-  const { data, isLoading, error, refetch } = useMemories(userId!);
+  const { data, isLoading, error, refetch } = useMemories(userId);
 
   const view =
     navItems.find((n) => n.key === memoryTypeSelectedView) ?? navItems[0];
@@ -167,6 +169,15 @@ export default function Memories() {
   }, [data, view, activeTag]);
 
   const isMap = memoryLayout === "map";
+  const initialViewReady =
+    !!error ||
+    (!!data &&
+      (data.length === 0 || isMap || (isList && !pages.isPending)));
+
+  useLayoutEffect(() => {
+    if (initialViewReady) onInitialViewReady(true);
+  }, [initialViewReady, onInitialViewReady]);
+
   const heading = activeTag ? `#${activeTag}` : view.title;
   const shown = isMap ? (data?.length ?? 0) : listedTotal;
   const listLoading = isList && pages.isPending;

@@ -12,6 +12,7 @@ import GoogleIcon from "@repo/ui/icons/GoogleIcon";
 import EyeIcon from "@repo/ui/icons/EyeIcon";
 import EyeSlashIcon from "@repo/ui/icons/EyeSlashIcon";
 import TestAccountDisclosure from "../TestAccountDisclosure";
+import PageReveal from "components/PageReveal";
 
 export default function SigninForm() {
   const router = useRouter();
@@ -61,7 +62,7 @@ export default function SigninForm() {
   };
 
   return (
-    <div>
+    <PageReveal pathname="/signin" inCard>
       <h1 className="font-display font-semibold text-[32px] tracking-[-0.02em] text-ink">
         Sign in
       </h1>
@@ -141,6 +142,6 @@ export default function SigninForm() {
           </p>
         </form>
       </div>
-    </div>
+    </PageReveal>
   );
 }

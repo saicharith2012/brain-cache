@@ -7,6 +7,7 @@ import { ClientSessionProvider } from "../providers/ClientSessionProvider";
 import { Toaster } from "components/ui/sonner";
 import QueryProvider from "../providers/QueryProvider";
 import ThemeProvider from "../providers/ThemeProvider";
+import { PageTransitionProvider } from "../providers/PageTransitionProvider";
 
 // Display face: Fraunces with its "soft" axis for rounded, organic letterforms.
 const fraunces = Fraunces({
@@ -43,7 +44,9 @@ export default async function RootLayout({
       <body className="min-h-screen">
         <ThemeProvider>
           <ClientSessionProvider session={session!}>
-            <QueryProvider>{children}</QueryProvider>
+            <QueryProvider>
+              <PageTransitionProvider>{children}</PageTransitionProvider>
+            </QueryProvider>
           </ClientSessionProvider>
           <Toaster position="bottom-right" />
         </ThemeProvider>

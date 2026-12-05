@@ -1,16 +1,36 @@
 import LogoMark from "./LogoMark";
 
-export default function PageLoader({ inCard = false }: { inCard?: boolean }) {
+type PageLoaderProps = {
+  inCard?: boolean;
+  overlay?: boolean;
+  leaving?: boolean;
+  announce?: boolean;
+};
+
+export default function PageLoader({
+  inCard = false,
+  overlay = false,
+  leaving = false,
+  announce = true,
+}: PageLoaderProps) {
+  const surface = inCard ? "bg-tissue" : "bg-matter";
+  const placement = overlay
+    ? inCard
+      ? "absolute inset-0 z-10"
+      : "fixed inset-0 z-[60] px-4 py-8"
+    : inCard
+      ? "min-h-64"
+      : "min-h-dvh px-4 py-8";
+
   return (
     <div
-      className={
-        inCard
-          ? "grid min-h-64 place-items-center"
-          : "grid min-h-dvh place-items-center bg-matter px-4 py-8"
-      }
+      className={`grid place-items-center ${surface} ${placement}`}
+      data-page-cover={overlay || undefined}
+      data-leaving={leaving || undefined}
+      aria-hidden={announce ? undefined : true}
     >
       <div
-        role="status"
+        role={announce ? "status" : undefined}
         className="page-loader flex flex-col items-center gap-4 text-center"
       >
         <span

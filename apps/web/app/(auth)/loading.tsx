@@ -1,5 +1,5 @@
-import PageLoader from "components/PageLoader";
+import RouteLoading from "components/RouteLoading";
 
 export default function Loading() {
-  return <PageLoader inCard />;
+  return <RouteLoading inCard />;
 }

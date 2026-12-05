@@ -5,6 +5,7 @@ import Logo from "../components/Logo";
 import NeuralHero from "../components/landing/NeuralHero";
 import TypeIcon, { TYPE_META } from "../components/TypeIcon";
 import ThemeToggle from "../components/ThemeToggle";
+import PageReveal from "../components/PageReveal";
 
 const formats: { type: ContentType; description: string }[] = [
   { type: ContentType.youtube, description: "Recall passages from a video transcript." },
@@ -19,7 +20,7 @@ const primary = "inline-flex min-h-11 items-center gap-2 rounded-full bg-recall 
 
 export default function Page() {
   return (
-    <div className="min-h-screen">
+    <PageReveal pathname="/" className="min-h-screen">
       <header className={`${container} flex min-h-20 items-center justify-between gap-3 border-b border-fold`}>
         <Logo size="md" />
         <nav aria-label="Main navigation" className="flex items-center gap-2 sm:gap-4">
@@ -83,6 +84,6 @@ export default function Page() {
         <span>&copy; {new Date().getFullYear()} Braincache</span>
         <Logo size="sm" markOnly />
       </footer>
-    </div>
+    </PageReveal>
   );
 }

@@ -13,6 +13,7 @@ import EyeIcon from "@repo/ui/icons/EyeIcon";
 import EyeSlashIcon from "@repo/ui/icons/EyeSlashIcon";
 import GoogleIcon from "@repo/ui/icons/GoogleIcon";
 import TestAccountDisclosure from "../TestAccountDisclosure";
+import PageReveal from "components/PageReveal";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -64,7 +65,7 @@ export default function SignupForm() {
   };
 
   return (
-    <div>
+    <PageReveal pathname="/signup" inCard>
       <h1 className="font-display font-semibold text-[32px] tracking-[-0.02em] text-ink">
         Create your account
       </h1>
@@ -175,6 +176,6 @@ export default function SignupForm() {
           </p>
         </form>
       </div>
-    </div>
+    </PageReveal>
   );
 }

@@ -18,7 +18,7 @@ import ThemeToggle from "./ThemeToggle";
  * Desktop: expanded (232px) or collapsed to icons (64px).
  * Mobile: a drawer opened from the top bar.
  */
-export default function Sidebar() {
+export default function Sidebar({ userId }: { userId: string }) {
   const {
     isSidebarOpen,
     toggleSidebar,
@@ -33,7 +33,7 @@ export default function Sidebar() {
   const session = useSession();
   const router = useRouter();
   const [isSigningOut, startTransition] = useTransition();
-  const { data } = useMemories(session.data?.user.id as string);
+  const { data } = useMemories(userId);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: data?.length ?? 0 };

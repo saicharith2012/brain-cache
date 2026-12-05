@@ -1,10 +1,13 @@
 ---
 name: tdd
-description: Use test-first development when requested for a feature or regression.
+description: Develop a feature or regression fix test-first. Use when the user asks for TDD, red-green-refactor, or a failing test before implementation.
 ---
 
-# Tdd
+# Test-driven development
 
-Use the existing test tools. Pick one observable behavior at a public boundary and write a test with an expectation derived from the requirement. Run it and confirm it fails for the intended reason. Implement the smallest change that passes, then refactor as needed and rerun relevant checks. Prefer real collaborators where practical and mock external boundaries when needed.
+1. Inspect the relevant behavior, existing tests, and project test commands. Pick one requirement with a visible result and exercise it through the smallest public entry point that can demonstrate it.
+2. Write a focused test with an expectation grounded in the requirement. Run it before the implementation change. Confirm the failure points to the missing behavior or bug. Fix setup errors first. If the test passes, check whether the behavior already works or the test missed the problem.
+3. Make the smallest production change that satisfies the test, then run it again. Use the existing test framework and real collaborators when practical. Stub external services or other boundaries when needed to keep the test repeatable.
+4. Refactor while the tests pass. Add another case when it captures a distinct requirement or failure mode. Rerun the affected suite after the final change.
 
-[Source workflow](https://github.com/rshdhere/lomi-assignment/blob/03a59dd64dcb087c70af6cd772acbefc00a69bf5/.agents/skills/tdd/SKILL.md)
+Report the behavior covered, the failure observed before the fix, and the checks run afterward. If the environment prevents observing either result, state which step is unverified.

@@ -1,10 +1,12 @@
 ---
 name: grilling
-description: Stress-test a plan or design when the user explicitly requests a design interview.
+description: Conduct a design interview to stress-test a plan or architecture. Use when the user explicitly asks to be grilled or to work through open design decisions interactively.
 ---
 
-# Grilling
+# Design interview
 
-Inspect relevant code and docs first. Ask about unresolved choices in rounds, starting with choices that constrain later decisions. Give a recommended answer and a concrete trade-off for each. Use examples and edge cases to test assumptions. Stop when the major choices and acceptance criteria are clear.
+Read the proposal and the relevant code, docs, or prior decisions. Answer questions the existing evidence can settle. Start with the open choice that constrains the most later decisions.
 
-[Source workflow](https://github.com/rshdhere/lomi-assignment/blob/03a59dd64dcb087c70af6cd772acbefc00a69bf5/.agents/skills/grilling/SKILL.md)
+Ask one decision question at a time. State your recommended answer and the trade-off in the user's project. Test the choice with a concrete scenario when it could change the decision, such as a retry, a migration, or a failure that spans services. Use the user's answer to resolve the next dependent choice. Revisit earlier decisions if new evidence changes their assumptions.
+
+Stop once the major decisions and acceptance criteria are clear, or when the user asks to stop. Summarize the decisions reached, the behavior they imply, and any open questions. Update project files or start implementation when the user requests that work.

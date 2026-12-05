@@ -12,6 +12,7 @@ import { Button } from "@repo/ui/button";
 import EyeIcon from "@repo/ui/icons/EyeIcon";
 import EyeSlashIcon from "@repo/ui/icons/EyeSlashIcon";
 import GoogleIcon from "@repo/ui/icons/GoogleIcon";
+import TestAccountDisclosure from "../TestAccountDisclosure";
 
 export default function SignupForm() {
   const router = useRouter();
@@ -28,7 +29,6 @@ export default function SignupForm() {
   useEffect(() => {
     setFocus("email");
   }, [setFocus]);
-
 
   const [isPending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string>();
@@ -68,7 +68,11 @@ export default function SignupForm() {
       <h1 className="font-display font-semibold text-[32px] tracking-[-0.02em] text-ink">
         Create your account
       </h1>
-      <p className="mt-1.5 mb-7 text-dim">Start saving things you want to remember.</p>
+      <p className="mt-1.5 mb-7 text-dim">
+        Start saving things you want to remember.
+      </p>
+
+      <TestAccountDisclosure />
 
       <div>
         <Button
@@ -161,7 +165,13 @@ export default function SignupForm() {
           )}
 
           <p className="mt-4 text-center text-[14px] text-dim">
-            Already have an account? <Link href="/signin" className="text-ink font-semibold underline underline-offset-4">Sign in</Link>
+            Already have an account?{" "}
+            <Link
+              href="/signin"
+              className="text-ink font-semibold underline underline-offset-4"
+            >
+              Sign in
+            </Link>
           </p>
         </form>
       </div>

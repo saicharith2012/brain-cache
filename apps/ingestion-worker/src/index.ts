@@ -3,11 +3,12 @@ import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import { TaskType } from "@google/generative-ai";
 import { ContentType, type IngestionJobPayload } from "@repo/common/config";
 import { INGESTION_QUEUE, ingestionJobData } from "@repo/common/ingestion";
-import { withLockedContent } from "@repo/db/client";
+import prisma, { withLockedContent } from "@repo/db/client";
 import { createQdrantClient, ownedMemoryPoints } from "@repo/qdrantdb/client";
 import {
   embeddingModel,
   googleGenaiApiKey,
+  ingestionRecoveryFrom,
   qdrantCollectionName,
   redisConnection,
 } from "./config.js";
@@ -17,6 +18,7 @@ import { noteIngest } from "./lib/handlers/noteIngest.js";
 import { pdfIngest } from "./lib/handlers/pdfIngest.js";
 import { tweetIngest } from "./lib/handlers/tweetIngest.js";
 import { videoIngest } from "./lib/handlers/videoIngest.js";
+import { startPendingRecovery } from "./lib/pending-recovery.js";
 
 const qdrant = createQdrantClient(10_000);
 
@@ -175,32 +177,70 @@ const worker = new Worker<IngestionJobPayload>(
 worker.on("error", (error) =>
   console.error("[ingestion] Worker error", error.name),
 );
+
+const failureWrites = new Set<Promise<void>>();
 worker.on("failed", async (job, error) => {
   if (!job?.data.contentId || !job.data.userId) return;
   const { contentId, userId } = job.data;
 
-  try {
-    await withLockedContent(contentId, userId, async (tx) => {
-      if (!(await job.isFailed())) return;
+  const write = withLockedContent(contentId, userId, async (tx) => {
+    if (!(await job.isFailed())) return;
 
-      await tx.contentEmbedding.updateMany({
-        where: { contentId, status: { not: "ready" } },
-        data: {
-          status: "failed",
-          errorMessage:
-            error instanceof UnrecoverableError
-              ? error.message
-              : "Indexing was interrupted. Try indexing this memory again.",
-        },
-      });
+    await tx.contentEmbedding.updateMany({
+      where: { contentId, status: { not: "ready" } },
+      data: {
+        status: "failed",
+        errorMessage:
+          error instanceof UnrecoverableError
+            ? error.message
+            : "Indexing was interrupted. Try indexing this memory again.",
+      },
     });
+  });
+
+  failureWrites.add(write);
+  try {
+    await write;
   } catch (statusError) {
     console.error("[ingestion] Could not record failure", {
       jobId: job.id,
       errorType:
         statusError instanceof Error ? statusError.name : typeof statusError,
     });
+  } finally {
+    failureWrites.delete(write);
   }
 });
+
+const stopRecovery = startPendingRecovery(
+  ingestionRecoveryFrom,
+  qdrantCollectionName,
+  qdrant,
+);
+
+if (stopRecovery) {
+  const reportShutdownFailure = (error: unknown) => {
+    console.error(
+      "[ingestion] Shutdown failed",
+      error instanceof Error ? error.name : typeof error,
+    );
+    process.exitCode = 1;
+  };
+
+  const shutdown = async () => {
+    process.off("SIGINT", shutdown);
+    process.off("SIGTERM", shutdown);
+
+    await Promise.all([
+      stopRecovery().catch(reportShutdownFailure),
+      worker.close().catch(reportShutdownFailure),
+    ]);
+    await Promise.allSettled(failureWrites);
+    await prisma.$disconnect().catch(reportShutdownFailure);
+  };
+
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+}
 
 console.log("Ingestion worker has started, listening for jobs...");

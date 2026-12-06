@@ -43,6 +43,8 @@ Deploy both updated containers and save a small note. Confirm it reaches `ready`
 
 ## Recover saved memories
 
+To enable automatic recovery, set `INGESTION_RECOVERY_FROM` in the ingestion worker environment to the rollout timestamp in ISO 8601 format with a timezone. Use the time from which saves are eligible for automatic recovery. The worker checks for eligible pending memories every 30 seconds and queues ones without an existing job or owned vectors. Leave the setting empty to use manual recovery.
+
 The recovery command reads pending and processing records from Postgres. It checks Qdrant for existing vectors and reports records with unverified sources or existing vectors for review. The dry run does not connect to Redis. The apply command submits eligible records only to `brain-cache-redis` and uses the same stable job IDs as the web app.
 
 ```bash

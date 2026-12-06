@@ -24,6 +24,7 @@
         "REDIS_HOSTNAME",
         "REDIS_PORT",
         "REDIS_TLS",
+        "INGESTION_RECOVERY_FROM",
         "DATABASE_URL",
         "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"
       ],
@@ -59,6 +60,7 @@
         "REDIS_HOSTNAME",
         "REDIS_PORT",
         "REDIS_TLS",
+        "INGESTION_RECOVERY_FROM",
         "DATABASE_URL",
         "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"
       ]

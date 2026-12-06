@@ -9,12 +9,16 @@ IMAGE_URI="${IMAGE_URI:?IMAGE_URI not set}"
 
 echo "Starting deployment for $CONTAINER_NAME..."
 
+# Keep the other deployment from pruning an image before its container starts.
+umask 077
+exec {deploy_lock_fd}>>"/tmp/brain-cache-deploy-$UID.lock"
+flock "$deploy_lock_fd"
+
 # pull latest image
 echo "Pulling latest image..."
 docker pull "$IMAGE_URI"
 
 echo "Fetching secrets from SSM..."
-umask 077
 env_file=$(mktemp)
 trap 'rm -f "$env_file"' EXIT
 
@@ -52,3 +56,5 @@ docker run -d \
   "$IMAGE_URI"
 
 echo "Container started."
+echo "Pruning unused Docker images..."
+docker image prune -af

@@ -50,4 +50,4 @@ docker exec brain-cache-ingestion-worker node dist/recover-ingestion.js
 docker exec brain-cache-ingestion-worker node dist/recover-ingestion.js --apply
 ```
 
-Review the reported content IDs after the worker has run. Owners can also select **Retry indexing** on a saved memory. This procedure leaves the existing hosted Redis queues in place.
+Review the reported content IDs after the worker has run. Owners can also select **Reload memory** on a saved memory that is unavailable in chat. This procedure leaves the existing hosted Redis queues in place.

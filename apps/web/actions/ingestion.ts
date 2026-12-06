@@ -42,9 +42,9 @@ export async function retryIngestion(contentId: string) {
   try {
     const result = await submitIngestion(contentId);
     const message = {
-      ready: "This memory is already indexed.",
-      queued: "Indexing has been queued.",
-      "in-progress": "Indexing is already in progress.",
+      ready: "This memory is ready for chat.",
+      queued: "Reload queued.",
+      "in-progress": "This memory is already loading.",
     }[result];
     return { success: true as const, message };
   } catch (error) {
@@ -53,7 +53,7 @@ export async function retryIngestion(contentId: string) {
     });
     return {
       success: false as const,
-      error: "Couldn't start indexing. Try again later.",
+      error: "Couldn't reload this memory. Try again.",
     };
   }
 }

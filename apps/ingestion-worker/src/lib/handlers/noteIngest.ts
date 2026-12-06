@@ -1,4 +1,5 @@
 import prisma from "@repo/db/client";
+import { UnrecoverableError } from "bullmq";
 import { textSplitter } from "../textSplitter.js";
 
 export async function noteIngest(contentId: string) {
@@ -9,7 +10,7 @@ export async function noteIngest(contentId: string) {
   });
 
   if (!content) {
-    throw new Error("Error while fetching note from db. ");
+    throw new UnrecoverableError("The saved note could not be found");
   }
 
   let docs = [];

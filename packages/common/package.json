@@ -17,6 +17,7 @@
     "zod": "^3.25.67"
   },
   "exports": {
-    "./config": "./src/types.ts"
+    "./config": "./src/types.ts",
+    "./ingestion": "./src/ingestion.ts"
   }
 }

@@ -16,3 +16,11 @@ export const redisPassword = process.env.REDIS_PASSWORD
 export const redisHostname = process.env.REDIS_HOSTNAME
 export const redisPort = Number(process.env.REDIS_PORT)
 export const redisTls = process.env.REDIS_TLS === "true"
+
+export const redisConnection = {
+  username: redisUsername || undefined,
+  password: redisPassword || undefined,
+  host: redisHostname,
+  port: redisPort,
+  tls: redisTls ? {} : undefined,
+};

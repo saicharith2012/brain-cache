@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import type { ContentType } from "@repo/common/config";
 import { getMemoriesPage } from "actions/content";
 import { queryKeys } from "lib/queryKeys";
+import { shouldRefreshIndexing } from "./indexingRefresh";
 
 export const MEMORIES_PAGE_SIZE = 12;
 
@@ -35,5 +36,7 @@ export const useInfiniteMemories = (
     },
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     staleTime: 60_000,
+    refetchInterval: ({ state }) =>
+      state.data?.pages.some(({ memories }) => shouldRefreshIndexing(memories)) ? 5000 : false,
   });
 };

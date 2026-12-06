@@ -128,7 +128,9 @@ export default function CreateContentModal() {
           toast.success("Memory saved. Braincache is reading it now.");
         } catch (error) {
           console.error(error);
-          toast.error("Memory saved. To use it in chat, choose Reload memory.");
+          toast.error(
+            "Memory saved. If it stays unavailable in chat, choose Reload memory.",
+          );
         }
       } catch (error) {
         console.error(

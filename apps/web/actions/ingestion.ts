@@ -1,72 +1,59 @@
 "use server";
+
+import { ingestionJobData } from "@repo/common/ingestion";
+import { withLockedContent } from "@repo/db/client";
 import { requireUserId } from "lib/auth/session";
-import { qdrantCollectionName } from "../config";
 import { addIngestionJob } from "../lib/utils/queue";
-import { client } from "@repo/qdrantdb/client";
-import { ActionError, ActionSuccess } from "../types/global";
-import prisma from "@repo/db/client";
 
-export async function startIngestion(contentId: string) {
+async function submitIngestion(contentId: string) {
   const userId = await requireUserId();
-  const memory = await prisma.content.findUnique({
-    where: { id: contentId, userId },
-    include: { document: { select: { filePath: true } } },
-  });
+  const result = await withLockedContent(
+    contentId,
+    userId,
+    async (tx) => {
+      const memory = await tx.content.findUniqueOrThrow({
+        where: { id: contentId },
+        include: { ContentEmbedding: true, document: true },
+      });
+      if (memory.ContentEmbedding?.status === "ready") return "ready";
 
-  if (!memory) {
-    throw new Error("Memory not found.");
-  }
+      const submitted = await addIngestionJob(ingestionJobData(memory));
+      if (submitted === "queued") {
+        await tx.contentEmbedding.upsert({
+          where: { contentId },
+          create: { contentId, status: "pending" },
+          update: { status: "pending", errorMessage: null },
+        });
+      }
+      return submitted;
+    },
+    20_000,
+  );
 
-  await addIngestionJob({
-    contentId: memory.id,
-    userId: memory.userId,
-    fileType: memory.type,
-    filePath: memory.document?.filePath,
-    title: memory.title ?? undefined,
-    link: memory.link ?? undefined,
-    createdAt: memory.createdAt,
-  });
+  if (!result) throw new Error("Memory not found");
+  return result;
 }
 
-export async function deleteEmbeddings(
-  memoryId: string
-): Promise<ActionSuccess | ActionError> {
+export async function startIngestion(contentId: string) {
+  return submitIngestion(contentId);
+}
+
+export async function retryIngestion(contentId: string) {
   try {
-    const userId = await requireUserId();
-    const memory = await prisma.content.findUnique({
-      where: { id: memoryId, userId },
-      select: { id: true },
-    });
-    if (!memory) {
-      throw new Error("Memory not found.");
-    }
-
-    await client.delete(qdrantCollectionName!, {
-      wait: true,
-      filter: {
-        must: [
-          { key: "userId", match: { value: userId } },
-          {
-            key: "contentId",
-            match: {
-              value: memoryId,
-            },
-          },
-        ],
-      },
-    });
-
-    return {
-      success: true,
-      message: "vector embeddings successfully deleted.",
-    };
+    const result = await submitIngestion(contentId);
+    const message = {
+      ready: "This memory is already indexed.",
+      queued: "Indexing has been queued.",
+      "in-progress": "Indexing is already in progress.",
+    }[result];
+    return { success: true as const, message };
   } catch (error) {
+    console.error("[ingestion] Could not submit retry", {
+      errorType: error instanceof Error ? error.name : typeof error,
+    });
     return {
-      success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "failed to delete vector embeddings.",
+      success: false as const,
+      error: "Couldn't start indexing. Try again later.",
     };
   }
 }

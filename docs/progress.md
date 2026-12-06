@@ -19,9 +19,9 @@ Status reflects commit `fb9a34c` and the local working tree inspected on 2026-11
 
 - **Historical data.** Legacy document references and older queue jobs and vectors may contain associations accepted before the session-based ownership checks. Verify their provenance and reconcile historical data before relying on tenant isolation.
 - **Ownership verification.** Run the anonymous, owner, and cross-account checks in the [roadmap](roadmap.md) against local fixtures, including a verified document with a legacy S3 key.
-- **Ingestion recovery.** Saving and enqueueing happen in separate calls, so enqueue failure can leave a pending row. Jobs generate fresh Qdrant point IDs, so reprocessing can leave duplicate vectors. Define retry and reconciliation behavior.
-- **Deletion recovery.** S3, Qdrant, and Postgres deletions run sequentially. A downstream failure can leave a partially deleted memory. Define retry behavior and coordination with in-flight ingestion.
-- **Verification coverage.** The repo has no automated test suite. The worker's `test` script is a failing placeholder and the root type-check task has no worker script to invoke.
+- **Ingestion recovery.** BullMQ retries transient errors, and deterministic Qdrant IDs let a retry replace existing chunks. Owners can retry indexing after an enqueue failure. Automatic recovery when a save reaches Postgres while Redis is down is still pending.
+- **Deletion recovery.** Final indexing and vector deletion take the same Postgres row lock. S3, Qdrant, and Postgres deletions can still fail independently.
+- **Verification coverage.** The worker has focused tests for ingestion IDs and retry options. Run its type check separately from the workspace type check.
 
 ## Verification
 

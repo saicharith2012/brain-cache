@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import ReactPlayer from "react-player";
 import mql from "@microlink/mql";
@@ -12,6 +13,8 @@ import {
 } from "../types/global";
 import { TAG_COLOR_PALETTE } from "../lib/constants/colors";
 import { getDocumentPresignedUrl } from "../actions/generatePresignedUrls";
+import { retryIngestion } from "../actions/ingestion";
+import { queryKeys } from "lib/queryKeys";
 import { useDeleteMemory } from "hooks/useDeleteMemory";
 import TypeIcon, { TYPE_META } from "./TypeIcon";
 import TweetPreview from "./TweetPreview";
@@ -28,6 +31,19 @@ const domainOf = (url: string) => {
 export default function Card(props: CardProps) {
   const [imageUrl, setImageUrl] = useState("/default-webpage.jpg");
   const { mutateAsync: deleteMemory, isPending: isDeleting } = useDeleteMemory();
+  const queryClient = useQueryClient();
+  const retry = useMutation({
+    mutationFn: () => retryIngestion(props.id),
+    onSuccess: (result) => {
+      if (result.success) {
+        toast.success(result.message);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.memories });
+      } else {
+        toast.error(result.error);
+      }
+    },
+    onError: () => toast.error("Couldn't start indexing. Try again later."),
+  });
 
   useEffect(() => {
     if (props.type !== "link" || !props.link) return;
@@ -62,6 +78,12 @@ export default function Card(props: CardProps) {
   const title = props.title ? capitalize(props.title) : "";
   const meta =
     props.type === "link" && props.link ? domainOf(props.link) : TYPE_META[props.type].label;
+  const indexingLabel = {
+    pending: "Indexing pending",
+    processing: "Indexing in progress",
+    failed: "Indexing failed",
+  };
+  const indexing = props.indexing?.status;
 
   return (
     <article
@@ -149,6 +171,20 @@ export default function Card(props: CardProps) {
               <span className="text-[13px] text-dim">Open PDF</span>
             </span>
             <ExternalLinkIcon className="size-4 text-dim" strokeWidth={1.75} aria-hidden />
+          </button>
+        </div>
+      )}
+
+      {indexing !== "ready" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pt-3 text-[13px] text-dim">
+          <span aria-live="polite">{indexing ? indexingLabel[indexing] : "Indexing needed"}</span>
+          <button
+            type="button"
+            disabled={retry.isPending || isDeleting}
+            onClick={() => retry.mutate()}
+            className="cursor-pointer font-medium text-ink underline underline-offset-4 disabled:opacity-50"
+          >
+            Retry indexing
           </button>
         </div>
       )}

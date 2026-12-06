@@ -1,5 +1,10 @@
 import type { ContentType } from "@repo/common/config";
 
+export interface IndexingStatus {
+  status: "pending" | "processing" | "ready" | "failed";
+  updatedAt: Date;
+}
+
 // interfaces for component props
 export interface CardProps {
   id: string;
@@ -10,6 +15,7 @@ export interface CardProps {
     tag: { title: string; color: string };
   }[];
   note?: string;
+  indexing: IndexingStatus | null;
   /** Used as a source by the latest answer. */
   cited?: boolean;
 }
@@ -30,6 +36,7 @@ export interface ContentWithTags {
   type: ContentType;
   createdAt: Date;
   userId: string;
+  ContentEmbedding: IndexingStatus | null;
   contentTags: {
     tag: {
       title: string;

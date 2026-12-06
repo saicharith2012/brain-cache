@@ -1,164 +1,206 @@
-import { Worker, Job } from "bullmq";
+import { Worker, UnrecoverableError } from "bullmq";
+import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import { TaskType } from "@google/generative-ai";
+import { ContentType, type IngestionJobPayload } from "@repo/common/config";
+import { INGESTION_QUEUE, ingestionJobData } from "@repo/common/ingestion";
+import { withLockedContent } from "@repo/db/client";
+import { createQdrantClient, ownedMemoryPoints } from "@repo/qdrantdb/client";
 import {
   embeddingModel,
   googleGenaiApiKey,
   qdrantCollectionName,
-  redisHostname,
-  redisPassword,
-  redisPort,
-  redisTls,
-  redisUsername,
+  redisConnection,
 } from "./config.js";
-import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
-import { TaskType } from "@google/generative-ai";
-import { client } from "@repo/qdrantdb/client";
-import prisma from "@repo/db/client";
-import { v4 as uuid } from "uuid";
-import { pdfIngest } from "./lib/handlers/pdfIngest.js";
-import { noteIngest } from "./lib/handlers/noteIngest.js";
-import { videoIngest } from "./lib/handlers/videoIngest.js";
-import { ContentType, IngestionJobPayload } from "@repo/common/config";
-import { tweetIngest } from "./lib/handlers/tweetIngest.js";
+import { ingestionPoints, validateIngestionSource } from "./lib/ingestion.js";
 import { linkIngest } from "./lib/handlers/linkIngest.js";
+import { noteIngest } from "./lib/handlers/noteIngest.js";
+import { pdfIngest } from "./lib/handlers/pdfIngest.js";
+import { tweetIngest } from "./lib/handlers/tweetIngest.js";
+import { videoIngest } from "./lib/handlers/videoIngest.js";
 
-const ingestionWorker = new Worker(
-  "ingestion-queue",
-  async (job: Job<IngestionJobPayload>) => {
-    console.log(
-      `Processing job ${job.id} for memory ${JSON.stringify(job.data.contentId)}`,
-    );
+const qdrant = createQdrantClient(10_000);
 
-    let textsForEmbeddings;
+async function extract(job: IngestionJobPayload) {
+  validateIngestionSource(job);
 
-    if (job.data.fileType === ContentType.document) {
-      textsForEmbeddings = await pdfIngest(job.data.filePath!);
-    } else if (job.data.fileType === ContentType.note) {
-      textsForEmbeddings = await noteIngest(job.data.contentId);
-    } else if (job.data.fileType === ContentType.youtube) {
-      textsForEmbeddings = await videoIngest(job.data.link!);
-    } else if (job.data.fileType === ContentType.tweet) {
-      textsForEmbeddings = await tweetIngest(job.data.link!);
-    } else if (job.data.fileType === ContentType.link) {
-      textsForEmbeddings = await linkIngest(job.data.link!);
-    } else {
-      throw new Error("Invalid file type.");
-    }
+  switch (job.fileType) {
+    case ContentType.document:
+      return pdfIngest(job.filePath!);
+    case ContentType.note:
+      return noteIngest(job.contentId);
+    case ContentType.youtube:
+      return videoIngest(job.link!);
+    case ContentType.tweet:
+      return tweetIngest(job.link!);
+    case ContentType.link:
+      return linkIngest(job.link!);
+    default:
+      throw new UnrecoverableError("Unsupported memory type");
+  }
+}
 
-    // creating vector embeddings
-    const embeddings = new GoogleGenerativeAIEmbeddings({
-      model: embeddingModel,
-      taskType: TaskType.RETRIEVAL_DOCUMENT,
-      apiKey: googleGenaiApiKey,
-    });
+function providerStatus(error: unknown) {
+  if (typeof error !== "object" || error === null) return;
+  const result = error as {
+    status?: number;
+    statusCode?: number;
+    response?: { status?: number };
+    $metadata?: { httpStatusCode?: number };
+  };
+  return (
+    result.status ??
+    result.statusCode ??
+    result.response?.status ??
+    result.$metadata?.httpStatusCode
+  );
+}
 
-    const vectors = await embeddings.embedDocuments(textsForEmbeddings);
-    if (vectors.length !== textsForEmbeddings.length) {
-      throw new Error("Embedding response count did not match the chunk count");
-    }
+const worker = new Worker<IngestionJobPayload>(
+  INGESTION_QUEUE,
+  async (job) => {
+    const { contentId, userId } = job.data;
+    if (!contentId || !userId)
+      throw new UnrecoverableError("Invalid ingestion job");
 
-    const points = textsForEmbeddings.flatMap((text, index) => {
-      const vector = vectors[index];
-      if (!vector?.length) return [];
-
-      return [
-        {
-          id: uuid(),
-          vector,
-          payload: {
-            type: job.data.fileType,
-            userId: job.data.userId,
-            chunkText: text,
-            contentId: job.data.contentId,
-            title: job.data.title || "",
-          },
-        },
-      ];
-    });
-
-    if (points.length === 0) {
-      throw new Error("Gemini returned no usable embeddings for this memory");
-    }
-
-    const skippedChunks = textsForEmbeddings.length - points.length;
-    if (skippedChunks > 0) {
-      console.warn("[ingestion] Skipping chunks with empty embeddings", {
-        jobId: job.id,
-        skippedChunks,
+    const source = await withLockedContent(contentId, userId, async (tx) => {
+      const memory = await tx.content.findUniqueOrThrow({
+        where: { id: contentId },
+        include: { ContentEmbedding: true, document: true },
       });
-    }
+      if (memory.ContentEmbedding?.status === "ready") return;
 
-    // storing in qdrant vector store
-    if (!(await client.collectionExists(qdrantCollectionName!)).exists) {
-      throw new Error(
-        `Collection ${qdrantCollectionName} does not exist on the vector store`,
-      );
-    }
-
-    console.log("Inserting into qdrant db...");
+      await tx.contentEmbedding.upsert({
+        where: { contentId },
+        create: { contentId, status: "processing" },
+        update: { status: "processing", errorMessage: null },
+      });
+      return ingestionJobData(memory);
+    });
+    if (!source) return;
 
     try {
-      await client.upsert(qdrantCollectionName!, {
-        wait: true,
-        points,
-      });
-    } catch (error) {
-      console.error("[ingestion] Qdrant upsert failed", {
-        status:
-          error instanceof Error &&
-          "status" in error &&
-          typeof error.status === "number"
-            ? error.status
-            : undefined,
-        pointCount: points.length,
-        vectorCount: vectors.length,
-        vectorSizes: [...new Set(vectors.map((vector) => vector.length))],
-      });
-      throw error;
-    }
+      const texts = (await extract(source)).filter((text) => text.trim());
+      if (!texts.length) {
+        throw new UnrecoverableError("This memory has no indexable text");
+      }
+      const collection = qdrantCollectionName;
+      if (!googleGenaiApiKey || !embeddingModel || !collection) {
+        throw new UnrecoverableError(
+          "The indexing service is missing configuration",
+        );
+      }
 
-    console.log("Successfully stored the vectors inside qdb");
-
-    // updating the embedding status on database
-    await prisma.contentEmbedding.update({
-      where: {
-        contentId: job.data.contentId,
-      },
-      data: {
-        status: "ready",
+      const embeddings = new GoogleGenerativeAIEmbeddings({
         model: embeddingModel,
-        chunksCount: points.length,
-      },
-    });
+        taskType: TaskType.RETRIEVAL_DOCUMENT,
+        apiKey: googleGenaiApiKey,
+        maxRetries: 0,
+      });
+      const points = ingestionPoints(
+        source,
+        texts,
+        await embeddings.embedDocuments(texts),
+      );
 
-    console.log("Successfully updated the ingestion status on db");
+      await withLockedContent(
+        contentId,
+        userId,
+        async (tx) => {
+          const current = await tx.contentEmbedding.findUnique({
+            where: { contentId },
+          });
+          if (!current || current.status === "ready") return;
+
+          await qdrant.upsert(collection, {
+            wait: true,
+            ordering: "strong",
+            points,
+          });
+          await qdrant.delete(collection, {
+            wait: true,
+            ordering: "strong",
+            filter: {
+              ...ownedMemoryPoints(contentId, userId),
+              must_not: [{ has_id: points.map(({ id }) => id) }],
+            },
+          });
+
+          await tx.contentEmbedding.update({
+            where: { contentId },
+            data: {
+              status: "ready",
+              model: embeddingModel,
+              chunksCount: points.length,
+              lastIndexAt: new Date(),
+              errorMessage: null,
+            },
+          });
+        },
+        25_000,
+      );
+    } catch (error) {
+      if (error instanceof UnrecoverableError) throw error;
+
+      const status = providerStatus(error);
+      if (status === 401 || status === 403) {
+        throw new UnrecoverableError(
+          "The indexing service could not access this source",
+        );
+      }
+      if (
+        status === 400 ||
+        status === 404 ||
+        status === 410 ||
+        status === 422
+      ) {
+        throw new UnrecoverableError(
+          "An indexing service rejected the request",
+        );
+      }
+
+      console.error("[ingestion] Attempt failed", {
+        jobId: job.id,
+        attempt: job.attemptsMade + 1,
+        status,
+        errorType: error instanceof Error ? error.name : typeof error,
+      });
+      throw new Error(
+        "Indexing was interrupted. Try indexing this memory again.",
+      );
+    }
   },
-  {
-    connection: {
-      username: redisUsername || undefined,
-      password: redisPassword || undefined,
-      host: redisHostname,
-      port: redisPort,
-      tls: redisTls ? {} : undefined,
-    },
-  },
+  { connection: redisConnection },
 );
 
-ingestionWorker.on("completed", (job) => {
-  console.log(`Job ${job.id} has finished.`);
-});
+worker.on("error", (error) =>
+  console.error("[ingestion] Worker error", error.name),
+);
+worker.on("failed", async (job, error) => {
+  if (!job?.data.contentId || !job.data.userId) return;
+  const { contentId, userId } = job.data;
 
-ingestionWorker.on("failed", async (job, err) => {
-  console.log(`Job ${job?.id} has failed with error: ${err}`);
-  // update ingestion status on db upon failure
-  await prisma.contentEmbedding.update({
-    where: {
-      contentId: job?.data.contentId,
-    },
-    data: {
-      status: "failed",
-      errorMessage: err.message,
-    },
-  });
+  try {
+    await withLockedContent(contentId, userId, async (tx) => {
+      if (!(await job.isFailed())) return;
+
+      await tx.contentEmbedding.updateMany({
+        where: { contentId, status: { not: "ready" } },
+        data: {
+          status: "failed",
+          errorMessage:
+            error instanceof UnrecoverableError
+              ? error.message
+              : "Indexing was interrupted. Try indexing this memory again.",
+        },
+      });
+    });
+  } catch (statusError) {
+    console.error("[ingestion] Could not record failure", {
+      jobId: job.id,
+      errorType:
+        statusError instanceof Error ? statusError.name : typeof statusError,
+    });
+  }
 });
 
 console.log("Ingestion worker has started, listening for jobs...");

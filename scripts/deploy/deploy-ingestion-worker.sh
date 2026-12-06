@@ -5,6 +5,7 @@ set -euo pipefail
 AWS_REGION="us-east-1"
 SSM_PATH="/brain-cache/prod/worker/"
 CONTAINER_NAME="brain-cache-ingestion-worker"
+NETWORK_NAME="brain-cache"
 IMAGE_URI="${IMAGE_URI:?IMAGE_URI not set}"
 
 echo "Starting deployment for $CONTAINER_NAME..."
@@ -40,6 +41,22 @@ aws ssm get-parameters-by-path \
         end
     ' > "$env_file"
 
+if ! docker network inspect "$NETWORK_NAME" >/dev/null 2>&1; then
+  docker network create --driver bridge "$NETWORK_NAME" >/dev/null
+fi
+if grep -Fxq 'REDIS_HOSTNAME=brain-cache-redis' "$env_file"; then
+  if ! grep -Fxq 'REDIS_TLS=false' "$env_file" || ! grep -Fxq 'REDIS_PORT=6379' "$env_file" ||
+     ! grep -Fxq 'REDIS_USERNAME=default' "$env_file"; then
+    echo 'Local Redis expects REDIS_PORT=6379, REDIS_USERNAME=default and REDIS_TLS=false.' >&2
+    exit 1
+  fi
+  if [[ $(sed -n 's/^REDIS_PASSWORD=//p' "$env_file" | docker exec -i brain-cache-redis sh -c \
+    'IFS= read -r REDISCLI_AUTH && export REDISCLI_AUTH && redis-cli --user default PING') != PONG ]]; then
+    echo 'Verify local Redis is running and its password matches before deploying.' >&2
+    exit 1
+  fi
+fi
+
 echo "Replacing container if it exists..."
 if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
   docker stop "$CONTAINER_NAME"
@@ -51,6 +68,7 @@ echo "Starting new container..."
 
 docker run -d \
   --name "$CONTAINER_NAME" \
+  --network "$NETWORK_NAME" \
   --restart unless-stopped \
   --env-file "$env_file" \
   "$IMAGE_URI"

@@ -89,6 +89,7 @@ export default function MemoryDrawer() {
               type={memory.type}
               tags={memory.contentTags}
               note={memory.note?.contentData}
+              indexing={memory.ContentEmbedding}
               cited={citedContentIds.includes(memory.id)}
             />
 

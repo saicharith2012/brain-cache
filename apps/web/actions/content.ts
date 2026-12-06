@@ -9,7 +9,8 @@ import {
   videoTweetLinkSchema,
 } from "@repo/common/config";
 import { ContentType } from "@repo/common/config";
-import prisma from "@repo/db/client";
+import prisma, { withLockedContent } from "@repo/db/client";
+import { createQdrantClient, ownedMemoryPoints } from "@repo/qdrantdb/client";
 import { z } from "zod";
 import {
   ActionError,
@@ -24,7 +25,10 @@ import {
 import getTagColor from "../lib/utils/getTagColor";
 import { deleteDocumentFromS3 } from "./generatePresignedUrls";
 import { isOwnedUploadKey } from "lib/uploads";
-import { deleteEmbeddings } from "./ingestion";
+import { qdrantCollectionName } from "config";
+
+const qdrant = createQdrantClient(10_000);
+const indexingStatus = { select: { status: true, updatedAt: true } } as const;
 
 export async function addVideoTweetLinkMemory(
   data: VideoTweetLinkData,
@@ -242,6 +246,7 @@ export async function getAllMemories(
         userId,
       },
       include: {
+        ContentEmbedding: indexingStatus,
         contentTags: {
           select: {
             tag: {
@@ -309,6 +314,7 @@ export async function getMemoriesPage(
       prisma.content.findMany({
         where,
         include: {
+          ContentEmbedding: indexingStatus,
           contentTags: {
             select: {
               tag: {
@@ -409,18 +415,14 @@ export async function deleteMemory(
       }
     }
 
-    const response2 = await deleteEmbeddings(memoryId);
-
-    if (!response2.success) {
-      throw new Error((response2 as ActionError).error);
-    }
-
-    await prisma.content.delete({
-      where: {
-        id: memoryId,
-        userId,
-      },
-    });
+    await withLockedContent(memoryId, userId, async (tx) => {
+      await qdrant.delete(qdrantCollectionName!, {
+        wait: true,
+        ordering: "strong",
+        filter: ownedMemoryPoints(memoryId, userId),
+      });
+      await tx.content.delete({ where: { id: memoryId, userId } });
+    }, 15_000);
 
     return { success: true, message: "Deleted memory successfully." };
   } catch (error) {

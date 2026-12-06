@@ -1,5 +1,6 @@
 import { textSplitter } from "../textSplitter.js";
 import { supadataApiKey } from "../../config.js";
+import { UnrecoverableError } from "bullmq";
 
 const missingTranscriptMessage =
   "No accessible captions were found for this YouTube video. Braincache needs a transcript to index it for chat.";
@@ -12,10 +13,10 @@ function youtubeVideoId(link: string) {
   try {
     url = new URL(link);
   } catch {
-    throw new Error("A valid YouTube video URL is required");
+    throw new UnrecoverableError("A valid YouTube video URL is required");
   }
   if (!["https:", "http:"].includes(url.protocol)) {
-    throw new Error("A valid YouTube video URL is required");
+    throw new UnrecoverableError("A valid YouTube video URL is required");
   }
 
   const host = url.hostname.replace(/^www\./, "");
@@ -36,14 +37,14 @@ function youtubeVideoId(link: string) {
   }
 
   if (!id || !idPattern.test(id)) {
-    throw new Error("A valid YouTube video URL is required");
+    throw new UnrecoverableError("A valid YouTube video URL is required");
   }
   return id;
 }
 
 export async function videoIngest(link: string) {
   if (!supadataApiKey?.trim()) {
-    throw new Error("YouTube transcript service is missing SUPADATA_API_KEY");
+    throw new UnrecoverableError("The YouTube transcript service is missing configuration");
   }
 
   const endpoint = new URL("https://api.supadata.ai/v1/transcript");
@@ -59,9 +60,12 @@ export async function videoIngest(link: string) {
     signal: AbortSignal.timeout(20_000),
   });
 
-  if (response.status === 206) throw new Error(missingTranscriptMessage);
-  if (response.status === 401) {
-    throw new Error("Supadata rejected the transcript API key (HTTP 401)");
+  if (response.status === 206) throw new UnrecoverableError(missingTranscriptMessage);
+  if (response.status === 401 || response.status === 403) {
+    throw new UnrecoverableError(`The transcript service rejected its credentials (HTTP ${response.status})`);
+  }
+  if (response.status === 400 || response.status === 404 || response.status === 410 || response.status === 422) {
+    throw new UnrecoverableError(missingTranscriptMessage);
   }
   if (response.status === 429) {
     throw new Error(
@@ -86,12 +90,12 @@ export async function videoIngest(link: string) {
 
   const transcript = result.content.trim();
   if (!transcript) {
-    throw new Error(missingTranscriptMessage);
+    throw new UnrecoverableError(missingTranscriptMessage);
   }
 
   const chunks = await textSplitter.createDocuments([transcript]);
   if (chunks.length === 0) {
-    throw new Error(missingTranscriptMessage);
+    throw new UnrecoverableError(missingTranscriptMessage);
   }
 
   return chunks.map((chunk) => chunk.pageContent);

@@ -128,7 +128,7 @@ export default function CreateContentModal() {
           toast.success("Memory saved. Braincache is reading it now.");
         } catch (error) {
           console.error(error);
-          toast.error("Memory saved, but indexing could not start.");
+          toast.error("Memory saved. To use it in chat, choose Reload memory.");
         }
       } catch (error) {
         console.error(

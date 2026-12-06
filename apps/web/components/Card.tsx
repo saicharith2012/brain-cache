@@ -42,7 +42,7 @@ export default function Card(props: CardProps) {
         toast.error(result.error);
       }
     },
-    onError: () => toast.error("Couldn't start indexing. Try again later."),
+    onError: () => toast.error("Couldn't reload this memory. Try again."),
   });
 
   useEffect(() => {
@@ -79,9 +79,9 @@ export default function Card(props: CardProps) {
   const meta =
     props.type === "link" && props.link ? domainOf(props.link) : TYPE_META[props.type].label;
   const indexingLabel = {
-    pending: "Indexing pending",
-    processing: "Indexing in progress",
-    failed: "Indexing failed",
+    pending: "Waiting to load",
+    processing: "Loading for chat…",
+    failed: "Couldn't load for chat",
   };
   const indexing = props.indexing?.status;
 
@@ -177,14 +177,16 @@ export default function Card(props: CardProps) {
 
       {indexing !== "ready" && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pt-3 text-[13px] text-dim">
-          <span aria-live="polite">{indexing ? indexingLabel[indexing] : "Indexing needed"}</span>
+          <span aria-live="polite">
+            {indexing ? indexingLabel[indexing] : "Unavailable in chat"}
+          </span>
           <button
             type="button"
             disabled={retry.isPending || isDeleting}
             onClick={() => retry.mutate()}
             className="cursor-pointer font-medium text-ink underline underline-offset-4 disabled:opacity-50"
           >
-            Retry indexing
+            Reload memory
           </button>
         </div>
       )}
